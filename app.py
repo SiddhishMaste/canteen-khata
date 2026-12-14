@@ -1,6 +1,4 @@
 """Web version of Canteen Khata Manager."""
-import hashlib
-import hmac
 import json
 import os
 import secrets
@@ -51,25 +49,26 @@ app.config.update(SESSION_COOKIE_SAMESITE="Strict", SESSION_COOKIE_SECURE=ONLINE
 
 
 CODE_LINK = "https://github.com/SiddhishMaste/canteen-khata"
-def personal_code(mid):
-    """Secret code a customer uses to see only their own khata."""
-    digest = hmac.new(app.secret_key.encode(), mid.encode(), hashlib.sha256)
-    return digest.hexdigest()[:6].upper()
-
-
 @app.context_processor
 def shared():
-    return {"code_link": CODE_LINK}
+    return {"code_link": CODE_LINK, "picture": picture}
 
 
-def show(mid="", mine=None):
+def picture(name):
+    """A photo in static/images wins over the built-in picture."""
+    for ext in ("jpg", "jpeg", "png", "webp"):
+        if os.path.exists(os.path.join(app.static_folder, "images", f"{name}.{ext}")):
+            return url_for("static", filename=f"images/{name}.{ext}"), True
+    return url_for("static", filename=f"{name}.png"), False
+
+
+def show(mid=""):
     """Draws the single page. Khata data is included only when allowed."""
-    data = {"menu": MENU, "mid": mid, "mine": mine,
-            "open": bool(session.get("ok")), "dues": [], "member": None}
+    data = {"menu": MENU, "mid": mid, "open": bool(session.get("ok")),
+            "dues": [], "member": None}
     if data["open"]:
         canteen = open_canteen()
-        data.update(dues=canteen.defaulters(), member=canteen.members.get(mid),
-                    code=personal_code(mid))
+        data.update(dues=canteen.defaulters(), member=canteen.members.get(mid))
     return render_template("page.html", **data)
 
 
@@ -90,31 +89,19 @@ def login():
     else:
         time.sleep(2)                   # slows down PIN guessing
         flash("Wrong PIN")
-    return back_to("counter")
+    return back_to("khata")
 
 
 @app.route("/logout", methods=["POST"])
 def logout():
     session.clear()
-    return back_to("counter")
-
-
-@app.route("/my-khata", methods=["POST"])
-def my_khata():
-    mid = request.form.get("mid", "").strip().upper()
-    code = request.form.get("code", "").strip().upper()
-    member = None
-    if hmac.compare_digest(code.encode(), personal_code(mid).encode()):
-        member = open_canteen().members.get(mid)
-    if not member:
-        time.sleep(2)
-    return show(mine=member or "wrong")
+    return back_to("khata")
 
 
 @app.route("/customer/<mid>", methods=["POST"])
 def customer(mid):
     if not session.get("ok"):
-        return back_to("counter")
+        return back_to("khata")
     canteen = open_canteen()
     mid = mid.upper()
     form = request.form
@@ -123,17 +110,31 @@ def customer(mid):
         if action == "register":
             kind = "Faculty" if form.get("faculty") else "Student"
             canteen.add(kind, mid, form.get("name", "").strip())
-        elif action == "buy":
-            if form.get("item") not in MENU:
-                raise ValueError("No such item")
-            canteen.find(mid).buy(*MENU[form["item"]], int(form.get("qty", "")))
+        elif action == "order":
+            member = canteen.find(mid)
+            total = 0
+            for key, (item, price) in MENU.items():
+                qty = int(form.get(f"qty_{key}") or 0)
+                if qty > 0:
+                    total += member.buy(item, price, qty)   # nothing is saved
+            if not total:                                   # if one fails
+                raise ValueError("Add at least one item")
+            canteen.save()
+            flash(f"Rs {total} added to {member.name}'s khata")
+            return back_to("khata", mid)
         elif action == "pay":
-            canteen.find(mid).pay(int(form.get("amount", "")))
+            member = canteen.find(mid)
+            member.pay(int(form.get("amount", "")))     # refuses more than due
+            if member.balance() == 0:
+                del canteen.members[mid]                # cleared: remove record
+                canteen.save()
+                flash(f"{member.name} paid in full. Khata removed.")
+                return back_to("khata")
         canteen.save()
         flash("Saved")
     except ValueError as error:
         flash(f"Error: {error}")
-    return back_to("counter", mid)
+    return back_to("khata", mid)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,4 @@
+Add photos with these exact names (jpg, jpeg, png or webp):
+hero    (wide, welcome screen)
+chai  samosa  poha  maggi  coffee    (square)
+Each photo replaces the built-in picture automatically.
