@@ -2,59 +2,94 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Canteen Khata</title>
+<title>Sid's Canteen</title>
 <style>
 :root{--bg:#14231c;--card:#1e3329;--ink:#f3eedd;--dim:#a9bdb0;--accent:#f2a93b;--line:#35513f}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
-main{max-width:560px;margin:auto;padding:16px}
+html{scroll-behavior:smooth}[id]{scroll-margin-top:70px}
+nav{position:sticky;top:0;background:var(--bg);padding:10px 0}h2{margin-top:36px}
+main{max-width:640px;margin:auto;padding:16px}
 h1 a{color:var(--accent);text-decoration:none;font-family:Georgia,serif}
 a{color:var(--ink)}
 section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
 input,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);margin:4px 0;max-width:100%}
 button{background:var(--accent);color:#1b1206;font-weight:700;cursor:pointer}
 table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px dashed var(--line)}
-td:last-child{text-align:right}.due{font-size:2rem;color:var(--accent)}.dim{color:var(--dim)}
+td:last-child{text-align:right}
+nav{display:flex;flex-wrap:wrap;gap:8px}nav a,.btn{text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:6px 14px}
+.btn{display:inline-block;background:var(--accent);color:#1b1206;font-weight:700;margin:4px}
+.center{text-align:center}.foods{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+.foods section{margin:0;text-align:center}svg{width:84px;height:84px}.due{font-size:2rem;color:var(--accent)}.dim{color:var(--dim)}
 </style>
 </head>
 <body><main>
-<h1><a href="/">Canteen Khata</a></h1>
+{% macro art(name) %}<svg viewBox="0 0 64 64" role="img" aria-label="{{ name }}">
+{% if name == "Chai" %}<path d="M14 26h30l-4 30H18z" fill="#c98a4b"/><path d="M24 20q-6-6 0-12M34 20q-6-6 0-12" stroke="#f3eedd" stroke-width="3" fill="none"/>
+{% elif name == "Samosa" %}<path d="M32 8L58 52Q32 62 6 52Z" fill="#e0a13c"/><path d="M32 8L30 56" stroke="#a96a1c" stroke-width="2"/>
+{% elif name == "Poha" %}<path d="M8 34h48q-4 22-24 22T8 34z" fill="#7fb3a0"/><path d="M12 34q20-26 40 0z" fill="#f4d35e"/><circle cx="26" cy="27" r="3" fill="#4f8a3c"/><circle cx="39" cy="29" r="3" fill="#c0442e"/>
+{% elif name == "Maggi" %}<path d="M8 32h48q-4 24-24 24T8 32z" fill="#c0442e"/><path d="M12 30q5-10 10 0t10 0t10 0t10 0M16 23q4-8 8 0t8 0t8 0t8 0" stroke="#f4d35e" stroke-width="3" fill="none"/>
+{% else %}<path d="M18 18h28l-5 40H23z" fill="#8a5a3b"/><path d="M16 18q4-12 16-8q12-6 16 8z" fill="#f3eedd"/><path d="M36 12l8-10" stroke="#f2a93b" stroke-width="3"/>{% endif %}</svg>{% endmacro %}
+<h1>Sid's Canteen</h1>
+<nav><a href="#home">Home</a><a href="#menu">Menu</a><a href="#counter">Counter</a><a href="#mine">My khata</a><a href="#code">Code</a></nav>
+
+<section id="home" class="center"><h2>Welcome to Sid's Canteen</h2><p>Eat 'n' Enjoy!</p>
+{% for n in ["Chai", "Samosa", "Maggi"] %}{{ art(n) }}{% endfor %}<br>
+<a class="btn" href="#menu">See the menu</a><a class="btn" href="#counter">Add khata details</a></section>
+
+<h2 id="menu">Menu</h2><div class="foods">{% for item, price in menu.values() %}
+<section>{{ art(item) }}<div><b>{{ item }}</b></div><div>Rs {{ price }}</div></section>{% endfor %}</div>
+
+<h2 id="counter">Counter</h2>
 {% for m in get_flashed_messages() %}<section role="status">{{ m }}</section>{% endfor %}
-
-{% if view == "login" %}
-<section><form method="post">
-<label>Counter PIN<br><input type="password" name="pin" required autofocus></label>
+{% if not open %}
+<section><form method="post" action="/login">
+<input type="password" name="pin" placeholder="Counter PIN" required>
 <button>Open counter</button></form></section>
-
-{% elif view == "home" %}
-<section><form>
-<label>Customer ID<br><input name="mid" required autofocus pattern="[A-Za-z0-9\-]+" placeholder="S101"></label>
+{% else %}
+<section><form action="/#counter">
+<input name="mid" required pattern="[A-Za-z0-9\-]+" placeholder="Customer ID">
 <button>Open khata</button></form></section>
-<section><h2>Pending dues</h2>
-<table>{% for m in dues %}
-<tr><td><a href="/customer/{{ m.mid }}">{{ m.name }}</a> <span class="dim">{{ m.mid }}</span></td><td>Rs {{ m.balance() }}</td></tr>
-{% else %}<tr><td>No pending dues</td></tr>{% endfor %}</table></section>
 
-{% elif not member %}
-<section><h2>New customer {{ mid }}</h2><form method="post">
+{% if mid and not member %}
+<section><h3>New customer {{ mid }}</h3><form method="post" action="/customer/{{ mid }}">
 <input type="hidden" name="action" value="register">
-<input name="name" placeholder="Name" required autofocus>
+<input name="name" placeholder="Name" required>
 <label><input type="checkbox" name="faculty"> Faculty</label>
 <button>Register</button></form></section>
-
-{% else %}
-<section><h2>{{ member.name }} <span class="dim">{{ mid }}</span></h2>
+{% elif member %}
+<section><h3>{{ member.name }} <span class="dim">{{ mid }}</span></h3>
 {% if member.balance() %}<div class="due">Owes Rs {{ member.balance() }}</div>
 <div class="dim">Reminder: last purchase {{ member.last_purchase() }}. Limit Rs {{ member.limit }}.</div>
-{% else %}<div>No pending dues</div>{% endif %}</section>
-<section><form method="post"><input type="hidden" name="action" value="buy">
+{% else %}<div>No pending dues</div>{% endif %}
+<p>Customer's private code: <b id="pcode">{{ code }}</b></p>
+<form method="post" action="/customer/{{ mid }}"><input type="hidden" name="action" value="buy">
 <select name="item">{% for k, v in menu.items() %}<option value="{{ k }}">{{ v[0] }} - Rs {{ v[1] }}</option>{% endfor %}</select>
 <input type="number" name="qty" value="1" min="1" required aria-label="Quantity">
-<button>Put on khata</button></form></section>
-{% if member.balance() %}<section><form method="post"><input type="hidden" name="action" value="pay">
+<button>Put on khata</button></form>
+{% if member.balance() %}<form method="post" action="/customer/{{ mid }}"><input type="hidden" name="action" value="pay">
 <input type="number" name="amount" min="1" max="{{ member.balance() }}" required placeholder="Amount">
-<button>Take payment</button></form></section>{% endif %}
-<section><h2>History</h2><table>{% for day, what, amount in member.history|reverse %}
-<tr><td><span class="dim">{{ day }}</span> {{ what }}</td><td>{{ amount }}</td></tr>
-{% else %}<tr><td>Nothing yet</td></tr>{% endfor %}</table></section>
+<button>Take payment</button></form>{% endif %}
+<table>{% for day, what, amount in member.history|reverse %}
+<tr><td><span class="dim">{{ day }}</span> {{ what }}</td><td>{{ amount }}</td></tr>{% endfor %}</table>
+<a class="btn" href="/#counter">Next customer</a></section>
 {% endif %}
+
+<section><h3>Pending dues</h3><table>{% for m in dues %}
+<tr><td><a href="/?mid={{ m.mid }}#counter">{{ m.name }}</a> <span class="dim">{{ m.mid }}</span></td><td>Rs {{ m.balance() }}</td></tr>
+{% else %}<tr><td>No pending dues</td></tr>{% endfor %}</table></section>
+<form method="post" action="/logout"><button>Close counter</button></form>
+{% endif %}
+
+<h2 id="mine">My khata</h2>
+<section><form method="post" action="/my-khata#mine">
+<input name="mid" placeholder="Your customer ID" required>
+<input name="code" placeholder="Your 6-letter code" required>
+<button>Show</button></form><p class="dim">Ask at the counter for your code.</p>
+{% if mine == "wrong" %}<p role="status">ID or code is wrong</p>
+{% elif mine %}<h3>{{ mine.name }}</h3><div class="due">Owes Rs {{ mine.balance() }}</div>
+<table>{% for day, what, amount in mine.history|reverse %}<tr><td><span class="dim">{{ day }}</span> {{ what }}</td><td>{{ amount }}</td></tr>{% endfor %}</table>{% endif %}</section>
+
+<h2 id="code">Code</h2>
+<section><p>Built in Python with Flask and OOP.</p><a class="btn" href="{{ code_link }}">View on GitHub</a></section>
+<p class="center"><a href="#home">&uarr; Back to top</a></p>
 </main></body></html>
