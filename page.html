@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Canteen Khata</title>
+<style>
+:root{--bg:#14231c;--card:#1e3329;--ink:#f3eedd;--dim:#a9bdb0;--accent:#f2a93b;--line:#35513f}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:16px}
+h1 a{color:var(--accent);text-decoration:none;font-family:Georgia,serif}
+a{color:var(--ink)}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+input,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);margin:4px 0;max-width:100%}
+button{background:var(--accent);color:#1b1206;font-weight:700;cursor:pointer}
+table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px dashed var(--line)}
+td:last-child{text-align:right}.due{font-size:2rem;color:var(--accent)}.dim{color:var(--dim)}
+</style>
+</head>
+<body><main>
+<h1><a href="/">Canteen Khata</a></h1>
+{% for m in get_flashed_messages() %}<section role="status">{{ m }}</section>{% endfor %}
+
+{% if view == "login" %}
+<section><form method="post">
+<label>Counter PIN<br><input type="password" name="pin" required autofocus></label>
+<button>Open counter</button></form></section>
+
+{% elif view == "home" %}
+<section><form>
+<label>Customer ID<br><input name="mid" required autofocus pattern="[A-Za-z0-9\-]+" placeholder="S101"></label>
+<button>Open khata</button></form></section>
+<section><h2>Pending dues</h2>
+<table>{% for m in dues %}
+<tr><td><a href="/customer/{{ m.mid }}">{{ m.name }}</a> <span class="dim">{{ m.mid }}</span></td><td>Rs {{ m.balance() }}</td></tr>
+{% else %}<tr><td>No pending dues</td></tr>{% endfor %}</table></section>
+
+{% elif not member %}
+<section><h2>New customer {{ mid }}</h2><form method="post">
+<input type="hidden" name="action" value="register">
+<input name="name" placeholder="Name" required autofocus>
+<label><input type="checkbox" name="faculty"> Faculty</label>
+<button>Register</button></form></section>
+
+{% else %}
+<section><h2>{{ member.name }} <span class="dim">{{ mid }}</span></h2>
+{% if member.balance() %}<div class="due">Owes Rs {{ member.balance() }}</div>
+<div class="dim">Reminder: last purchase {{ member.last_purchase() }}. Limit Rs {{ member.limit }}.</div>
+{% else %}<div>No pending dues</div>{% endif %}</section>
+<section><form method="post"><input type="hidden" name="action" value="buy">
+<select name="item">{% for k, v in menu.items() %}<option value="{{ k }}">{{ v[0] }} - Rs {{ v[1] }}</option>{% endfor %}</select>
+<input type="number" name="qty" value="1" min="1" required aria-label="Quantity">
+<button>Put on khata</button></form></section>
+{% if member.balance() %}<section><form method="post"><input type="hidden" name="action" value="pay">
+<input type="number" name="amount" min="1" max="{{ member.balance() }}" required placeholder="Amount">
+<button>Take payment</button></form></section>{% endif %}
+<section><h2>History</h2><table>{% for day, what, amount in member.history|reverse %}
+<tr><td><span class="dim">{{ day }}</span> {{ what }}</td><td>{{ amount }}</td></tr>
+{% else %}<tr><td>Nothing yet</td></tr>{% endfor %}</table></section>
+{% endif %}
+</main></body></html>
