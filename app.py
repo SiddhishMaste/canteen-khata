@@ -1,7 +1,10 @@
 """Web version of Canteen Khata Manager."""
+import hashlib
+import hmac
 import json
 import os
 import secrets
+import time
 from datetime import timedelta
 
 from flask import Flask, flash, redirect, render_template, request, session, url_for
@@ -47,58 +50,90 @@ app.config.update(SESSION_COOKIE_SAMESITE="Strict", SESSION_COOKIE_SECURE=ONLINE
                   PERMANENT_SESSION_LIFETIME=timedelta(hours=12))
 
 
-@app.before_request
-def require_pin():
-    if request.endpoint not in ("login", "static") and not session.get("ok"):
-        return redirect(url_for("login"))
+CODE_LINK = "https://github.com/SiddhishMaste/canteen-khata"
+def personal_code(mid):
+    """Secret code a customer uses to see only their own khata."""
+    digest = hmac.new(app.secret_key.encode(), mid.encode(), hashlib.sha256)
+    return digest.hexdigest()[:6].upper()
 
 
-@app.route("/login", methods=["GET", "POST"])
-def login():
-    if request.method == "POST":
-        if secrets.compare_digest(request.form.get("pin", "").encode(), PIN.encode()):
-            session["ok"] = True
-            session.permanent = True
-            return redirect(url_for("home"))
-        import time
-        time.sleep(2)                   # slows down PIN guessing
-        flash("Wrong PIN")
-    return render_template("page.html", view="login")
+@app.context_processor
+def shared():
+    return {"code_link": CODE_LINK}
+
+
+def show(mid="", mine=None):
+    """Draws the single page. Khata data is included only when allowed."""
+    data = {"menu": MENU, "mid": mid, "mine": mine,
+            "open": bool(session.get("ok")), "dues": [], "member": None}
+    if data["open"]:
+        canteen = open_canteen()
+        data.update(dues=canteen.defaulters(), member=canteen.members.get(mid),
+                    code=personal_code(mid))
+    return render_template("page.html", **data)
+
+
+def back_to(section, mid=None):
+    return redirect(url_for("home", mid=mid, _anchor=section))
 
 
 @app.route("/")
 def home():
-    mid = request.args.get("mid", "").strip().upper()
-    canteen = open_canteen()
-    if mid:
-        return redirect(url_for("customer", mid=mid))
-    return render_template("page.html", view="home", dues=canteen.defaulters())
+    return show(request.args.get("mid", "").strip().upper())
 
 
-@app.route("/customer/<mid>", methods=["GET", "POST"])
+@app.route("/login", methods=["POST"])
+def login():
+    if secrets.compare_digest(request.form.get("pin", "").encode(), PIN.encode()):
+        session["ok"] = True
+        session.permanent = True
+    else:
+        time.sleep(2)                   # slows down PIN guessing
+        flash("Wrong PIN")
+    return back_to("counter")
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return back_to("counter")
+
+
+@app.route("/my-khata", methods=["POST"])
+def my_khata():
+    mid = request.form.get("mid", "").strip().upper()
+    code = request.form.get("code", "").strip().upper()
+    member = None
+    if hmac.compare_digest(code.encode(), personal_code(mid).encode()):
+        member = open_canteen().members.get(mid)
+    if not member:
+        time.sleep(2)
+    return show(mine=member or "wrong")
+
+
+@app.route("/customer/<mid>", methods=["POST"])
 def customer(mid):
+    if not session.get("ok"):
+        return back_to("counter")
     canteen = open_canteen()
     mid = mid.upper()
-    if request.method == "POST":
-        form = request.form
-        try:
-            action = form.get("action")
-            if action == "register":
-                kind = "Faculty" if form.get("faculty") else "Student"
-                canteen.add(kind, mid, form.get("name", "").strip())
-            elif action == "buy":
-                if form.get("item") not in MENU:
-                    raise ValueError("No such item")
-                canteen.find(mid).buy(*MENU[form["item"]], int(form.get("qty", "")))
-            elif action == "pay":
-                canteen.find(mid).pay(int(form.get("amount", "")))
-            canteen.save()
-            flash("Saved")
-        except ValueError as error:
-            flash(f"Error: {error}")
-        return redirect(url_for("customer", mid=mid))
-    return render_template("page.html", view="customer", mid=mid,
-                           member=canteen.members.get(mid), menu=MENU)
+    form = request.form
+    try:
+        action = form.get("action")
+        if action == "register":
+            kind = "Faculty" if form.get("faculty") else "Student"
+            canteen.add(kind, mid, form.get("name", "").strip())
+        elif action == "buy":
+            if form.get("item") not in MENU:
+                raise ValueError("No such item")
+            canteen.find(mid).buy(*MENU[form["item"]], int(form.get("qty", "")))
+        elif action == "pay":
+            canteen.find(mid).pay(int(form.get("amount", "")))
+        canteen.save()
+        flash("Saved")
+    except ValueError as error:
+        flash(f"Error: {error}")
+    return back_to("counter", mid)
 
 
 if __name__ == "__main__":
