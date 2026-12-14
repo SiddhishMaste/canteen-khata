@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sid's Canteen</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--pink:#dba9b9;--blush:#f3d9de;--cream:#fff7e6;--plum:#4a1b2b;--wine:#8a2f4b;--saffron:#f2a93b;--soft:#86606b}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(var(--pink),var(--blush) 100vh,var(--blush)) fixed;color:var(--plum);font:16px/1.6 "DM Sans",system-ui,sans-serif;min-height:100vh}
+nav{position:sticky;top:0;z-index:5;display:flex;justify-content:center;flex-wrap:wrap;gap:4px clamp(4px,4vw,56px);padding:14px 12px;background:rgba(219,169,185,.82);backdrop-filter:blur(10px);border-bottom:1px solid rgba(74,27,43,.18)}
+nav a{color:var(--plum);text-decoration:none;font-weight:500;padding:5px 14px;border-radius:99px}nav a:hover{background:rgba(255,247,230,.5)}nav a[aria-current]{background:var(--plum);color:var(--cream)}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.1}h2{font-size:clamp(2rem,6vw,3rem);text-align:center;margin:36px 0 24px}h3{font-size:1.5rem;margin:0 0 8px}
+.hero{min-height:calc(100vh - 64px);flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px}
+.hero{display:flex}
+h1{margin:0;color:var(--cream);font-size:clamp(3rem,12.5vw,11rem);font-weight:800;letter-spacing:-.02em;text-shadow:0 6px 30px rgba(74,27,43,.18)}
+.hero img{width:min(900px,100%,83vh);height:auto;margin-top:-2vw;position:relative}
+.tag{font-size:clamp(1rem,2.4vw,1.3rem);margin:0 0 10px}
+.btn,button{font:700 1rem "DM Sans",system-ui,sans-serif;background:var(--plum);color:var(--cream);border:0;border-radius:99px;padding:12px 24px;margin:4px;cursor:pointer;text-decoration:none;display:inline-block;transition:transform .15s,background .15s}
+.btn:hover,button:hover{background:var(--wine);transform:translateY(-2px)}
+.wrap{max-width:760px;margin:auto;padding:8px 16px 64px}.wide{max-width:1040px}
+section.box,.foods section{background:var(--cream);border-radius:24px;padding:24px;margin:18px 0;box-shadow:0 14px 40px rgba(74,27,43,.12)}
+.foods{display:flex;flex-wrap:wrap;justify-content:center;gap:22px}.foods section{width:300px;margin:0;text-align:center;padding:14px 14px 22px}
+.foods img{width:100%;height:auto;border-radius:16px;background:var(--blush)}.price{font:600 1.35rem Fraunces,serif;color:var(--wine)}
+input,select{font:inherit;padding:11px 16px;border-radius:99px;border:1px solid #dcc0b4;background:#fff;color:var(--plum);margin:4px;max-width:100%}
+input[type=checkbox]{width:auto}a{color:var(--wine)}table{width:100%;border-collapse:collapse;margin-top:12px}td{padding:9px 0;border-bottom:1px solid #ecd9cc}
+td:last-child{text-align:right;font-weight:700}.due{font:800 2.6rem Fraunces,serif;color:var(--wine)}.dim{color:var(--soft)}
+.view{scroll-margin-top:90px}input[name=amount]{width:11em}.js .view{display:none}.js .view.on{display:block}.js .hero.view.on{display:flex}
+:focus-visible{outline:3px solid var(--saffron);outline-offset:2px}
+</style>
+</head>
+<body>
+<nav><a href="#welcome">Welcome</a><a href="#menu">Menu</a><a href="#khata">Khata &amp; records</a><a href="#about">About</a><a href="{{ code_link }}">Code</a></nav>
+
+<div id="welcome" class="view hero">
+<h1>Sid's Canteen</h1>
+<img src="{{ url_for('static', filename='hero.png') }}" alt="A steaming glass of chai with samosas" width="1500" height="900">
+<p class="tag">Welcome! Eat 'n' Enjoy.</p>
+<div><a class="btn" href="#menu">See the menu</a><a class="btn" href="#khata">Open the khata</a></div></div>
+
+<div id="menu" class="view"><div class="wrap wide"><h2>On the menu</h2><div class="foods">
+{% set pics = {"Chai": "chai", "Samosa": "samosa", "Poha": "poha", "Maggi": "maggi", "Cold Coffee": "coffee"} %}
+{% for item, price in menu.values() %}<section><img src="{{ url_for('static', filename=pics[item] ~ '.png') }}" alt="{{ item }}" width="520" height="520" loading="lazy">
+<h3>{{ item }}</h3><div class="price">Rs {{ price }}</div></section>{% endfor %}</div></div></div>
+
+<div id="khata" class="view"><div class="wrap"><h2>Khata &amp; records</h2>
+{% for m in get_flashed_messages() %}<section class="box" role="status">{{ m }}</section>{% endfor %}
+{% if not open %}
+<section class="box"><form method="post" action="/login">
+<input type="password" name="pin" placeholder="Counter PIN" required>
+<button>Open counter</button></form></section>
+{% else %}
+<section class="box"><form action="/#khata">
+<input name="mid" required pattern="[A-Za-z0-9\-]+" placeholder="Customer ID">
+<button>Open khata</button></form></section>
+
+{% if mid and not member %}
+<section class="box"><h3>New customer {{ mid }}</h3><form method="post" action="/customer/{{ mid }}">
+<input type="hidden" name="action" value="register">
+<input name="name" placeholder="Name" required>
+<label><input type="checkbox" name="faculty"> Faculty</label>
+<button>Register</button></form></section>
+{% elif member %}
+<section class="box"><h3>{{ member.name }} <span class="dim">{{ mid }}</span></h3>
+{% if member.balance() %}<div class="due">Owes Rs {{ member.balance() }}</div>
+<div class="dim">Reminder: last purchase {{ member.last_purchase() }}. Limit Rs {{ member.limit }}.</div>
+{% else %}<div>No pending dues</div>{% endif %}
+<p>Customer's private code: <b id="pcode">{{ code }}</b></p>
+<form method="post" action="/customer/{{ mid }}"><input type="hidden" name="action" value="buy">
+<select name="item">{% for k, v in menu.items() %}<option value="{{ k }}">{{ v[0] }} - Rs {{ v[1] }}</option>{% endfor %}</select>
+<input type="number" name="qty" value="1" min="1" required aria-label="Quantity">
+<button>Put on khata</button></form>
+{% if member.balance() %}<form method="post" action="/customer/{{ mid }}"><input type="hidden" name="action" value="pay">
+<input type="number" name="amount" min="1" max="{{ member.balance() }}" required placeholder="Max Rs {{ member.balance() }}">
+<button>Take payment</button></form>
+<form method="post" action="/customer/{{ mid }}"><input type="hidden" name="action" value="pay">
+<input type="hidden" name="amount" value="{{ member.balance() }}">
+<button>Paid full Rs {{ member.balance() }} (closes khata)</button></form>
+<p class="dim">You can take at most Rs {{ member.balance() }}. A fully paid khata is deleted.</p>{% endif %}
+<table>{% for day, what, amount in member.history|reverse %}
+<tr><td><span class="dim">{{ day }}</span> {{ what }}</td><td>{{ amount }}</td></tr>{% endfor %}</table>
+<a class="btn" href="/#khata">Next customer</a></section>
+{% endif %}
+
+<section class="box"><h3>Pending dues</h3><table>{% for m in dues %}
+<tr><td><a href="/?mid={{ m.mid }}#khata">{{ m.name }}</a> <span class="dim">{{ m.mid }}</span></td><td>Rs {{ m.balance() }}</td></tr>
+{% else %}<tr><td>No pending dues</td></tr>{% endfor %}</table></section>
+<form method="post" action="/logout"><button>Close counter</button></form>
+{% endif %}
+
+<h2>Customer: check your own khata</h2>
+<section class="box"><form method="post" action="/my-khata#khata">
+<input name="mid" placeholder="Your customer ID" required>
+<input name="code" placeholder="Your 6-letter code" required>
+<button>Show</button></form><p class="dim">Ask at the counter for your code.</p>
+{% if mine == "wrong" %}<p role="status">ID or code is wrong</p>
+{% elif mine %}<h3>{{ mine.name }}</h3><div class="due">Owes Rs {{ mine.balance() }}</div>
+<table>{% for day, what, amount in mine.history|reverse %}<tr><td><span class="dim">{{ day }}</span> {{ what }}</td><td>{{ amount }}</td></tr>{% endfor %}</table>{% endif %}</section>
+
+</div></div>
+
+<div id="about" class="view"><div class="wrap"><h2>How it works</h2>
+<section class="box"><p>The counter puts items on a customer's khata. Payments can never be more than the amount due. Once the due reaches zero, the record is deleted. Customers can check their own khata with their private code.</p>
+<p>Built with Python, Flask, OOP and a Neon database.</p></section>
+<h2>Patch notes</h2>
+<section class="box"><b>Update 1.3</b><br>New look with rendered food images.</section>
+<section class="box"><b>Update 1.2</b><br>New welcome page, separate views, paid khatas removed automatically.</section>
+<section class="box"><b>Update 1.1</b><br>Menu, private customer codes, navigation.</section>
+<section class="box"><b>Update 1.0</b><br>Launch: online khata with counter PIN.</section></div></div>
+
+<script>
+document.documentElement.classList.add("js");
+function show(){
+  var id = location.hash.slice(1);
+  if (!["welcome","menu","khata","about"].includes(id)) id = "welcome";
+  document.querySelectorAll(".view").forEach(function(v){ v.classList.toggle("on", v.id === id); });
+  document.querySelectorAll("nav a").forEach(function(a){
+    a.getAttribute("href") === "#" + id ? a.setAttribute("aria-current","page") : a.removeAttribute("aria-current"); });
+  scrollTo(0, 0);
+}
+addEventListener("hashchange", show); show();
+</script>
+</body></html>
